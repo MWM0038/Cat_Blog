@@ -1,0 +1,35 @@
+name: Publish Day 4 fixed PNG images
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/day4-png.yml']
+permissions:
+  contents: write
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install Pillow
+      - run: |
+          python - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          for p in sorted(Path('.').glob('day4_*.jpg')):
+              with Image.open(p) as im:
+                  fixed = ImageOps.exif_transpose(im).convert('RGB')
+                  fixed.info.clear()
+                  fixed.save(p.with_name(p.stem+'_fixed.png'))
+          for p in [Path('day4.html'), Path('index.html')]:
+              s = p.read_text(encoding='utf-8')
+              import re
+              s = re.sub(r'(day4_\d{2})\.jpg', r'\1_fixed.png', s)
+              p.write_text(s, encoding='utf-8')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add day4_*_fixed.png day4.html index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish orientation-fixed Day 4 PNGs with new URLs"
+            git push
+          fi
