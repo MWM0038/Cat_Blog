@@ -1,0 +1,37 @@
+name: Normalize remaining blog photos
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/normalize-remaining.yml']
+permissions:
+  contents: write
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install Pillow
+      - run: |
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import re
+          orientations = {2:[6,1,6,6,6,1,6,6,6,3],3:[6,6,6,3,1,6,6,6,6,6],5:[6,1,6,6,1,1,6,6,1,1],6:[1,6,6,6,6,3,6,1,6,6]}
+          for day, values in orientations.items():
+              for i, orientation in enumerate(values,1):
+                  p = Path(f'day{day}_{i:02}.jpg')
+                  with Image.open(p) as im:
+                      op = {3:Image.Transpose.ROTATE_180,6:Image.Transpose.ROTATE_270,8:Image.Transpose.ROTATE_90}.get(orientation)
+                      fixed = (im.transpose(op) if op is not None else im.copy()).convert('RGB')
+                      fixed.info.clear()
+                      fixed.save(p.with_name(p.stem+'_fixed.png'))
+          for p in [Path('index.html')]+[Path(f'day{d}.html') for d in orientations]:
+              s = p.read_text(encoding='utf-8')
+              s = re.sub(r'(day[2356]_\d{2})\.jpg', r'\1_fixed.png', s)
+              p.write_text(s, encoding='utf-8')
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add day[2356]_*_fixed.png day2.html day3.html day5.html day6.html index.html
+          git commit -m "Publish orientation-fixed PNGs for Days 2 3 5 6"
+          git push
